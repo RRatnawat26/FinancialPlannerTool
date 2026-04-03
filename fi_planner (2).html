@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Financial Independence Planner</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --bg2: #131720;
+    --bg3: #1a1f2e;
+    --bg4: #1f2535;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8eaf0;
+    --muted: #7a7f94;
+    --accent: #00d4a0;
+    --accent2: #3b8bd4;
+    --warn: #f0a500;
+    --danger: #e24b4a;
+    --purple: #9b7fe8;
+    --r: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    min-height: 100vh;
+  }
+
+  /* TOP BAR */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg2);
+  }
+  .topbar-title { font-size: 15px; font-weight: 700; letter-spacing: .03em; color: var(--text); }
+  .topbar-title span { color: var(--accent); }
+  .topbar-sub { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .status-pill {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 20px;
+    background: rgba(0,212,160,0.1); border: 1px solid rgba(0,212,160,0.2);
+    font-size: 11px; font-family: 'DM Mono', monospace; color: var(--accent);
+  }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  /* LAYOUT */
+  .layout { display: grid; grid-template-columns: 320px 1fr; height: calc(100vh - 53px); }
+
+  /* LEFT PANEL */
+  .left-panel {
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 0;
+  }
+  .left-panel::-webkit-scrollbar { width: 4px; }
+  .left-panel::-webkit-scrollbar-track { background: transparent; }
+  .left-panel::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .section-header {
+    padding: 12px 18px 8px;
+    font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--muted); font-family: 'DM Mono', monospace;
+    border-top: 1px solid var(--border);
+    margin-top: 4px;
+  }
+  .section-header:first-child { border-top: none; margin-top: 0; }
+
+  .param-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 18px; gap: 10px;
+  }
+  .param-label { font-size: 12px; color: var(--muted); flex: 1; }
+  .param-label b { display: block; font-size: 12px; font-weight: 500; color: var(--text); margin-bottom: 1px; }
+
+  .slider-wrap { display: flex; flex-direction: column; gap: 3px; padding: 4px 18px 8px; }
+  .slider-label-row { display: flex; justify-content: space-between; }
+  .slider-label-row span { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .slider-label-row .val { color: var(--accent); font-weight: 500; font-size: 13px; }
+
+  input[type=range] {
+    -webkit-appearance: none; width: 100%; height: 3px;
+    background: var(--bg4); border-radius: 2px; outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+    background: var(--accent); cursor: pointer; border: 2px solid var(--bg);
+    box-shadow: 0 0 0 2px rgba(0,212,160,0.3);
+  }
+  input[type=range].blue::-webkit-slider-thumb { background: var(--accent2); box-shadow: 0 0 0 2px rgba(59,139,212,0.3); }
+  input[type=range].warn::-webkit-slider-thumb { background: var(--warn); box-shadow: 0 0 0 2px rgba(240,165,0,0.3); }
+  input[type=range].purple::-webkit-slider-thumb { background: var(--purple); box-shadow: 0 0 0 2px rgba(155,127,232,0.3); }
+
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 18px;
+  }
+  .toggle-label { font-size: 12px; color: var(--text); }
+  .toggle {
+    position: relative; width: 36px; height: 20px;
+    background: var(--bg4); border-radius: 10px; cursor: pointer;
+    transition: background .2s; border: 1px solid var(--border2);
+  }
+  .toggle.on { background: rgba(0,212,160,0.3); border-color: rgba(0,212,160,0.5); }
+  .toggle::after {
+    content: ''; position: absolute; top: 2px; left: 2px;
+    width: 14px; height: 14px; border-radius: 50%; background: var(--muted);
+    transition: transform .2s, background .2s;
+  }
+  .toggle.on::after { transform: translateX(16px); background: var(--accent); }
+
+  /* RIGHT PANEL */
+  .right-panel { display: flex; flex-direction: column; overflow: hidden; }
+
+  /* METRICS ROW */
+  .metrics-row {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px;
+    background: var(--border); border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .metric-card { background: var(--bg); padding: 12px 16px; }
+  .metric-label { font-size: 10px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; font-family: 'DM Mono', monospace; }
+  .metric-value { font-size: 20px; font-weight: 700; margin: 3px 0 2px; }
+  .metric-sub { font-size: 10px; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .metric-delta { font-size: 10px; margin-top: 2px; font-family: 'DM Mono', monospace; }
+  .up { color: var(--accent); }
+  .down { color: var(--danger); }
+  .neutral { color: var(--warn); }
+
+  /* CHART AREA */
+  .chart-area {
+    flex: 1; padding: 16px 20px 10px;
+    display: flex; flex-direction: column; gap: 14px;
+    overflow-y: auto; min-height: 0;
+  }
+  .chart-area::-webkit-scrollbar { width: 4px; }
+  .chart-area::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  .chart-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--r); padding: 14px 16px;
+  }
+  .chart-card.full { grid-column: 1 / -1; }
+  .chart-title { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+  .chart-title span { color: var(--text); }
+
+  /* RETIREMENT GAUGE */
+  .gauge-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 0; }
+  .gauge-label { font-size: 11px; color: var(--muted); text-align: center; }
+  .readiness-badge {
+    padding: 4px 14px; border-radius: 20px; font-size: 11px; font-weight: 600;
+    letter-spacing: .05em; font-family: 'DM Mono', monospace;
+  }
+
+  /* CASHFLOW TABLE */
+  .cf-table { width: 100%; border-collapse: collapse; font-family: 'DM Mono', monospace; font-size: 11px; }
+  .cf-table th { color: var(--muted); font-weight: 400; padding: 5px 8px; text-align: right; border-bottom: 1px solid var(--border); }
+  .cf-table th:first-child { text-align: left; }
+  .cf-table td { padding: 5px 8px; text-align: right; border-bottom: 1px solid var(--border); color: var(--text); }
+  .cf-table td:first-child { text-align: left; color: var(--muted); }
+  .cf-table tr.highlight td { background: rgba(0,212,160,0.05); }
+  .cf-table tr.highlight td:first-child { color: var(--accent); }
+  .cf-table .pos { color: var(--accent); }
+  .cf-table .neg { color: var(--danger); }
+  .cf-table .warn { color: var(--warn); }
+
+  /* VERDICT */
+  .verdict-card {
+    background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--r);
+    padding: 14px 16px;
+  }
+  .verdict-row { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 8px; }
+  .verdict-row:last-child { margin-bottom: 0; }
+  .v-year { font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500; color: var(--accent); min-width: 42px; }
+  .v-text { font-size: 12px; line-height: 1.6; color: var(--muted); }
+  .v-text b { color: var(--text); font-weight: 500; }
+
+  /* RESET */
+  .reset-btn {
+    margin: 12px 18px; padding: 8px 0; border-radius: 6px;
+    background: transparent; border: 1px solid var(--border2);
+    color: var(--muted); cursor: pointer; font-family: 'Syne', sans-serif;
+    font-size: 12px; width: calc(100% - 36px); transition: all .15s;
+  }
+  .reset-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* LOAN INFO */
+  .loan-info { margin: 4px 18px 8px; padding: 7px 10px; border-radius: 6px; background: rgba(224,75,74,0.07); border: 1px solid rgba(224,75,74,0.18); font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; line-height: 1.5; }
+  .loan-info b { color: var(--danger); }
+  .loan-info.green { background: rgba(0,212,160,0.07); border-color: rgba(0,212,160,0.18); }
+  .loan-info.green b { color: var(--accent); }
+  .section-sub { padding: 4px 18px 2px; font-size: 10px; color: rgba(155,127,232,0.7); font-family: 'DM Mono', monospace; letter-spacing: .05em; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <div class="topbar-title">FI Planner <span>/ Rahul</span></div>
+    <div class="topbar-sub">Financial Independence · India · 2026–2040</div>
+  </div>
+  <div class="status-pill"><span class="status-dot"></span> Live model</div>
+</div>
+
+<div class="layout">
+
+<!-- ============ LEFT PANEL ============ -->
+<div class="left-panel">
+
+  <div class="section-header">Income</div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Current take-home / month</span>
+      <span class="val" id="v-income">₹5.2L</span>
+    </div>
+    <input type="range" id="s-income" min="3" max="10" step="0.1" value="5.2" class="blue" oninput="update()">
+    <div class="slider-label-row"><span>₹3L</span><span>₹10L</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Income from 2027 / month</span>
+      <span class="val" id="v-income27">₹5.5L</span>
+    </div>
+    <input type="range" id="s-income27" min="4" max="12" step="0.1" value="5.5" class="blue" oninput="update()">
+    <div class="slider-label-row"><span>₹4L</span><span>₹12L</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Annual increment (%)</span>
+      <span class="val" id="v-incr">5%</span>
+    </div>
+    <input type="range" id="s-incr" min="0" max="15" step="0.5" value="5" class="blue" oninput="update()">
+    <div class="slider-label-row"><span>0%</span><span>15%</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Annual bonus (₹ Lakh)</span>
+      <span class="val" id="v-bonus">₹2L</span>
+    </div>
+    <input type="range" id="s-bonus" min="0" max="10" step="0.5" value="2" class="blue" oninput="update()">
+    <div class="slider-label-row"><span>₹0</span><span>₹10L</span></div>
+  </div>
+
+  <div class="section-header">Assets & Loans</div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Starting corpus (₹ Cr)</span>
+      <span class="val" id="v-corpus">₹1.5 Cr</span>
+    </div>
+    <input type="range" id="s-corpus" min="0.5" max="5" step="0.05" value="1.5" class="warn" oninput="update()">
+    <div class="slider-label-row"><span>₹0.5 Cr</span><span>₹5 Cr</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Old flat EMI (₹ K/month)</span>
+      <span class="val" id="v-emi1">₹75K avg</span>
+    </div>
+    <input type="range" id="s-emi1" min="30" max="150" step="5" value="75" class="warn" oninput="update()">
+    <div class="slider-label-row"><span>₹30K</span><span>₹1.5L</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>New home EMI (₹ K/month)</span>
+      <span class="val" id="v-emi2">₹80K</span>
+    </div>
+    <input type="range" id="s-emi2" min="30" max="150" step="5" value="80" class="warn" oninput="update()">
+    <div class="slider-label-row"><span>₹30K</span><span>₹1.5L</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Flat sale net surplus (₹ Cr)</span>
+      <span class="val" id="v-sale">₹1.25 Cr</span>
+    </div>
+    <input type="range" id="s-sale" min="0.5" max="3" step="0.05" value="1.25" class="warn" oninput="update()">
+    <div class="slider-label-row"><span>₹0.5 Cr</span><span>₹3 Cr</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Flat sale year</span>
+      <span class="val" id="v-saleyear">2030</span>
+    </div>
+    <input type="range" id="s-saleyear" min="2028" max="2034" step="1" value="2030" class="warn" oninput="update()">
+    <div class="slider-label-row"><span>2028</span><span>2034</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>PF + Gold (₹ Lakh today)</span>
+      <span class="val" id="v-pf">₹55L</span>
+    </div>
+    <input type="range" id="s-pf" min="0" max="200" step="5" value="55" class="purple" oninput="update()">
+    <div class="slider-label-row"><span>₹0</span><span>₹2 Cr</span></div>
+  </div>
+
+  <div class="section-header">Loan details — old flat</div>
+  <div class="section-sub">↳ Outstanding, rate, closure year</div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Outstanding balance today (₹L)</span>
+      <span class="val" id="v-loan1_bal">₹100L</span>
+    </div>
+    <input type="range" id="s-loan1_bal" min="0" max="150" step="5" value="100" class="warn" oninput="update()">
+    <div class="slider-label-row"><span>₹0</span><span>₹150L</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Interest rate (%)</span>
+      <span class="val" id="v-loan1_rate">7.15%</span>
+    </div>
+    <input type="range" id="s-loan1_rate" min="5" max="12" step="0.25" value="7.15" class="warn" oninput="update()">
+    <div class="slider-label-row"><span>5%</span><span>12%</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Close / prepay year</span>
+      <span class="val" id="v-loan1_close">2030 (flat sale)</span>
+    </div>
+    <input type="range" id="s-loan1_close" min="2026" max="2034" step="1" value="2030" class="warn" oninput="update()">
+    <div class="slider-label-row"><span>2026</span><span>2034</span></div>
+  </div>
+  <div class="loan-info" id="li-loan1">—</div>
+
+  <div class="section-header">Loan details — new home</div>
+  <div class="section-sub">↳ Simulate prepayment / early closure</div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Outstanding balance today (₹L)</span>
+      <span class="val" id="v-loan2_bal">₹100L</span>
+    </div>
+    <input type="range" id="s-loan2_bal" min="0" max="200" step="5" value="100" class="warn" oninput="update()">
+    <div class="slider-label-row"><span>₹0</span><span>₹200L</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Interest rate (%)</span>
+      <span class="val" id="v-loan2_rate">7.5%</span>
+    </div>
+    <input type="range" id="s-loan2_rate" min="5" max="12" step="0.25" value="7.5" class="warn" oninput="update()">
+    <div class="slider-label-row"><span>5%</span><span>12%</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Lumpsum prepay year</span>
+      <span class="val" id="v-loan2_prepay_yr">—</span>
+    </div>
+    <input type="range" id="s-loan2_prepay_yr" min="2026" max="2041" step="1" value="2041" class="purple" oninput="update()">
+    <div class="slider-label-row"><span>2026</span><span>Never</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Lumpsum prepay amount (₹L)</span>
+      <span class="val" id="v-loan2_prepay_L">₹0L</span>
+    </div>
+    <input type="range" id="s-loan2_prepay_L" min="0" max="150" step="5" value="0" class="purple" oninput="update()">
+    <div class="slider-label-row"><span>₹0</span><span>₹150L</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Full closure year</span>
+      <span class="val" id="v-loan2_close_yr">—</span>
+    </div>
+    <input type="range" id="s-loan2_close_yr" min="2026" max="2041" step="1" value="2041" class="purple" oninput="update()">
+    <div class="slider-label-row"><span>2026</span><span>Never</span></div>
+  </div>
+  <div class="loan-info green" id="li-loan2">—</div>
+
+  <div class="section-header">Expenses</div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Current monthly expenses (₹L)</span>
+      <span class="val" id="v-exp">₹1.7L</span>
+    </div>
+    <input type="range" id="s-exp" min="0.5" max="5" step="0.05" value="1.7" oninput="update()">
+    <div class="slider-label-row"><span>₹0.5L</span><span>₹5L</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Expense inflation (%)</span>
+      <span class="val" id="v-inf">7%</span>
+    </div>
+    <input type="range" id="s-inf" min="4" max="12" step="0.5" value="7" oninput="update()">
+    <div class="slider-label-row"><span>4%</span><span>12%</span></div>
+  </div>
+
+  <div class="section-header">Investment</div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Expected return (%)</span>
+      <span class="val" id="v-ret">12%</span>
+    </div>
+    <input type="range" id="s-ret" min="6" max="18" step="0.5" value="12" class="blue" oninput="update()">
+    <div class="slider-label-row"><span>6%</span><span>18%</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>SIP 2026 (₹ Lakh/month)</span>
+      <span class="val" id="v-sip1">₹1.5L</span>
+    </div>
+    <input type="range" id="s-sip1" min="0.3" max="4" step="0.1" value="1.5" class="blue" oninput="update()">
+    <div class="slider-label-row"><span>₹0.3L</span><span>₹4L</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>SIP 2027–29 (₹ Lakh/month)</span>
+      <span class="val" id="v-sip2">₹1.5L</span>
+    </div>
+    <input type="range" id="s-sip2" min="0.5" max="5" step="0.1" value="1.5" class="blue" oninput="update()">
+    <div class="slider-label-row"><span>₹0.5L</span><span>₹5L</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>SIP post-2030 (₹ Lakh/month)</span>
+      <span class="val" id="v-sip3">₹3L</span>
+    </div>
+    <input type="range" id="s-sip3" min="0.5" max="6" step="0.1" value="3.0" class="blue" oninput="update()">
+    <div class="slider-label-row"><span>₹0.5L</span><span>₹6L</span></div>
+  </div>
+
+  <div class="section-header">Retirement Parameters</div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Target retirement year</span>
+      <span class="val" id="v-retire">2032</span>
+    </div>
+    <input type="range" id="s-retire" min="2028" max="2040" step="1" value="2032" class="purple" oninput="update()">
+    <div class="slider-label-row"><span>2028</span><span>2040</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Safe withdrawal rate (%)</span>
+      <span class="val" id="v-swr">3%</span>
+    </div>
+    <input type="range" id="s-swr" min="2" max="6" step="0.25" value="3" class="purple" oninput="update()">
+    <div class="slider-label-row"><span>2%</span><span>6%</span></div>
+  </div>
+  <div class="slider-wrap">
+    <div class="slider-label-row">
+      <span>Side / part-time income (₹L/mo)</span>
+      <span class="val" id="v-side">₹1.5L</span>
+    </div>
+    <input type="range" id="s-side" min="0" max="5" step="0.1" value="1.5" class="purple" oninput="update()">
+    <div class="slider-label-row"><span>₹0</span><span>₹5L</span></div>
+  </div>
+
+  <button class="reset-btn" onclick="resetAll()">↺ Reset to defaults</button>
+</div>
+
+<!-- ============ RIGHT PANEL ============ -->
+<div class="right-panel">
+
+  <!-- Metrics -->
+  <div class="metrics-row">
+    <div class="metric-card">
+      <div class="metric-label">Corpus at target</div>
+      <div class="metric-value up" id="m-corpus">—</div>
+      <div class="metric-sub" id="m-corpus-yr">2032</div>
+      <div class="metric-delta" id="m-corpus-d"></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Required corpus</div>
+      <div class="metric-value" id="m-required" style="color:var(--warn)">—</div>
+      <div class="metric-sub" id="m-required-sub">at SWR</div>
+      <div class="metric-delta" id="m-gap"></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Retirement readiness</div>
+      <div class="metric-value" id="m-pct">—</div>
+      <div class="metric-sub" id="m-pct-sub">funded</div>
+      <div class="metric-delta" id="m-verdict-tag"></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Monthly expense at target</div>
+      <div class="metric-value" id="m-exp" style="color:var(--warn)">—</div>
+      <div class="metric-sub">7% inflation</div>
+      <div class="metric-delta" id="m-net-draw"></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">FI date (earliest safe)</div>
+      <div class="metric-value" id="m-fi" style="color:var(--accent)">—</div>
+      <div class="metric-sub" id="m-fi-sub">year corpus crosses need</div>
+      <div class="metric-delta" id="m-fi-age"></div>
+    </div>
+  </div>
+
+  <!-- Charts + Table -->
+  <div class="chart-area">
+
+    <div class="chart-card full">
+      <div class="chart-title"><span>Corpus trajectory</span> — investment corpus & total assets (₹ Cr)</div>
+      <div style="position:relative; height:200px">
+        <canvas id="corpusChart"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-row" style="grid-template-columns:1fr 1fr 1fr;">
+      <div class="chart-card">
+        <div class="chart-title"><span>Loan balances</span> — ₹L remaining · purple = interest/yr</div>
+        <div style="position:relative; height:160px">
+          <canvas id="loanChart"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title"><span>Annual surplus & SIP</span> (₹ Lakh/yr)</div>
+        <div style="position:relative; height:160px">
+          <canvas id="sipChart"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title"><span>Retirement readiness</span></div>
+        <div class="gauge-wrap">
+          <canvas id="gaugeChart" width="180" height="110"></canvas>
+          <div class="readiness-badge" id="badge-label">Calculating…</div>
+          <div class="gauge-label" id="badge-sub">corpus vs required</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-card full">
+      <div class="chart-title"><span>Year-by-year cashflow</span></div>
+      <div style="overflow-x:auto">
+        <table class="cf-table" id="cfTable">
+          <thead>
+            <tr>
+              <th>Year</th><th>Income</th><th>EMI paid</th><th>Expenses</th><th>SIP</th><th>Surplus</th><th>Loan1 bal</th><th>Loan2 bal</th><th>Interest/yr</th><th>Corpus</th><th>Total assets</th>
+            </tr>
+          </thead>
+          <tbody id="cfBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="chart-card full">
+      <div class="chart-title"><span>Scenario verdicts</span></div>
+      <div id="verdicts"></div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<script>
+const DEFAULTS = {
+  income: 5.2, income27: 5.5, incr: 5, bonus: 2,
+  corpus: 1.5, emi1: 75, emi2: 80, sale: 1.25, saleyear: 2030, pf: 55,
+  exp: 1.7, inf: 7,
+  ret: 12, sip1: 1.5, sip2: 1.5, sip3: 3.0,
+  retire: 2032, swr: 3, side: 1.5,
+  loan1_bal: 100, loan1_rate: 7.15, loan1_close: 2030,
+  loan2_bal: 100, loan2_rate: 7.5,
+  loan2_prepay_yr: 2041, loan2_prepay_L: 0, loan2_close_yr: 2041
+};
+
+function g(id) { return parseFloat(document.getElementById(id).value); }
+function sv(id, val) { document.getElementById(id).value = val; }
+function fmt(v, dec=2) { return '₹' + v.toFixed(dec) + ' Cr'; }
+function fmtLm(v) { return '₹' + Math.round(v) + 'L'; }
+
+let corpusChart, sipChart, loanChart;
+
+function resetAll() {
+  Object.entries(DEFAULTS).forEach(([k,v]) => sv('s-'+k, v));
+  update();
+}
+
+// Annual amortization: given opening balance, rate, annual EMI → returns interest paid, principal paid, closing balance
+function amortize(bal_L, rate_pct, annual_emi_L) {
+  if (bal_L <= 0) return { int_L: 0, prin_L: 0, newBal_L: 0 };
+  const int_L  = bal_L * rate_pct / 100;
+  const prin_L = Math.min(Math.max(0, annual_emi_L - int_L), bal_L);
+  return { int_L, prin_L, newBal_L: Math.max(0, bal_L - prin_L) };
+}
+
+// Run the complete financial model. Pass overrides{} for comparison runs.
+function runModel(overrides = {}) {
+  const p = {};
+  Object.keys(DEFAULTS).forEach(k => p[k] = g('s-' + k));
+  Object.assign(p, overrides);   // apply overrides for baseline comparison
+
+  const rows = [];
+  let corpus      = p.corpus;
+  let pfVal       = p.pf / 100;           // Lakh → Cr
+  const pfGrowth  = 0.085;
+  const pfContrib = 0.012;               // ₹1.2L/yr employer+employee PF → Cr
+
+  let loan1_bal_L  = p.loan1_bal;         // Lakh, opening balance
+  let loan2_bal_L  = p.loan2_bal;         // Lakh, opening balance
+  let cumInt1_L = 0, cumInt2_L = 0;
+
+  for (let y = 2026; y <= 2040; y++) {
+    const yr = y - 2026;
+
+    // ── Income (Lakh/month → Lakh/year, excluding bonus) ──────────────
+    const monthlyIncome_L = (y === 2026)
+      ? p.income
+      : p.income27 * Math.pow(1 + p.incr / 100, y - 2027);
+    const annualIncome_L = monthlyIncome_L * 12;
+
+    // ── EMI this year based on OPENING loan balances ───────────────────
+    // loan1 is active until flat is sold OR early prepaid
+    // loan2 is active until balance hits 0 naturally or early closed
+    const annual_emi1_L = (loan1_bal_L > 0) ? (p.emi1 / 100) * 12 : 0;
+    const annual_emi2_L = (loan2_bal_L > 0) ? (p.emi2 / 100) * 12 : 0;
+    const annualEMI_L   = annual_emi1_L + annual_emi2_L;
+
+    // ── Expenses (inflation-adjusted) ─────────────────────────────────
+    const monthlyExp_L = p.exp * Math.pow(1 + p.inf / 100, yr);
+    const annualExp_L  = monthlyExp_L * 12;
+
+    // ── Surplus, SIP, corpus growth ────────────────────────────────────
+    const surplus_L   = annualIncome_L - annualEMI_L - annualExp_L;
+    const monthlySIP  = (y <= 2026) ? p.sip1 : (y <= 2029) ? p.sip2 : p.sip3;
+    const actualSIP_L = Math.min(monthlySIP * 12, Math.max(0, surplus_L));
+
+    corpus = corpus * (1 + p.ret / 100);  // market return on existing corpus
+    corpus += actualSIP_L / 100;           // SIP invested
+    corpus += p.bonus / 100;              // annual bonus deployed (once, not in income)
+
+    // ── Flat sale event ────────────────────────────────────────────────
+    let saleLump = 0;
+    if (y === Math.round(p.saleyear)) {
+      saleLump    = p.sale;
+      corpus     += saleLump;
+      loan1_bal_L = 0;   // loan1 fully closed via flat sale proceeds
+    }
+
+    // ── Loan1: normal amortization OR early prepayment ─────────────────
+    let int1_L = 0, prepay1_L = 0;
+    if (loan1_bal_L > 0) {
+      // Still open (flat not yet sold, or early close not yet triggered)
+      const a1 = amortize(loan1_bal_L, p.loan1_rate, annual_emi1_L);
+      int1_L      = a1.int_L;
+      loan1_bal_L = a1.newBal_L;
+      cumInt1_L  += int1_L;
+
+      // Early prepayment: deduct remaining balance from corpus
+      const closeYr = Math.round(p.loan1_close);
+      if (y === closeYr && closeYr < Math.round(p.saleyear) && loan1_bal_L > 0) {
+        prepay1_L   = loan1_bal_L;
+        corpus      = Math.max(0, corpus - prepay1_L / 100);
+        loan1_bal_L = 0;
+      }
+    }
+
+    // ── Loan2: amortize, then handle lumpsum prepay or full closure ────
+    let int2_L = 0, prepay2_L = 0;
+    if (loan2_bal_L > 0) {
+      const a2 = amortize(loan2_bal_L, p.loan2_rate, annual_emi2_L);
+      int2_L      = a2.int_L;
+      loan2_bal_L = a2.newBal_L;
+      cumInt2_L  += int2_L;
+
+      // Lumpsum prepayment: reduces balance, same EMI → loan closes earlier
+      if (y === Math.round(p.loan2_prepay_yr) && loan2_bal_L > 0 && p.loan2_prepay_L > 0) {
+        prepay2_L   = Math.min(p.loan2_prepay_L, loan2_bal_L);
+        corpus      = Math.max(0, corpus - prepay2_L / 100);
+        loan2_bal_L = Math.max(0, loan2_bal_L - prepay2_L);
+      }
+
+      // Full closure: deduct entire remaining balance from corpus
+      if (y === Math.round(p.loan2_close_yr) && loan2_bal_L > 0) {
+        prepay2_L   = loan2_bal_L;
+        corpus      = Math.max(0, corpus - loan2_bal_L / 100);
+        loan2_bal_L = 0;
+      }
+    }
+
+    // ── PF ─────────────────────────────────────────────────────────────
+    pfVal = pfVal * (1 + pfGrowth) + pfContrib;
+
+    rows.push({
+      y,
+      monthlyIncome_L, annualIncome_L,
+      monthlyEMI_L: annualEMI_L / 12, annualEMI_L,
+      monthlyExp_L, annualExp_L,
+      surplus_L, actualSIP_L,
+      corpus, pfVal, totalAssets: corpus + pfVal, saleLump,
+      loan1_bal_L, loan2_bal_L,
+      int1_L, int2_L, cumInt1_L, cumInt2_L,
+      prepay1_L, prepay2_L
+    });
+  }
+  return rows;
+}
+
+function findFIYear(rows, p) {
+  for (const r of rows) {
+    const yr          = r.y - 2026;
+    const annualExp_L = p.exp * Math.pow(1 + p.inf / 100, yr) * 12;
+    const netDraw_L   = Math.max(0, annualExp_L - p.side * 12);
+    const required_Cr = (netDraw_L / 100) / (p.swr / 100);
+    if (r.corpus >= required_Cr) return { year: r.y, corpus: r.corpus, required: required_Cr };
+  }
+  return { year: '2040+', corpus: rows[rows.length-1].corpus, required: 999 };
+}
+
+function update() {
+  // ── Update slider labels ───────────────────────────────────────────
+  const p = {};
+  Object.keys(DEFAULTS).forEach(k => {
+    p[k] = g('s-' + k);
+    const el = document.getElementById('v-' + k);
+    if (!el) return;
+    if (['income','income27','sip1','sip2','sip3','side','exp','loan2_prepay_L'].includes(k)) {
+      el.textContent = '₹' + p[k].toFixed(1) + 'L';
+    } else if (['corpus','sale'].includes(k)) {
+      el.textContent = '₹' + p[k].toFixed(2) + ' Cr';
+    } else if (['emi1','emi2'].includes(k)) {
+      el.textContent = '₹' + p[k] + 'K';
+    } else if (['bonus','pf'].includes(k)) {
+      el.textContent = '₹' + p[k] + 'L';
+    } else if (['incr','inf','ret','swr','loan1_rate','loan2_rate'].includes(k)) {
+      el.textContent = p[k] + '%';
+    } else if (['saleyear','retire'].includes(k)) {
+      el.textContent = Math.round(p[k]);
+    } else if (['loan1_bal','loan2_bal'].includes(k)) {
+      el.textContent = '₹' + p[k] + 'L';
+    } else if (k === 'loan1_close') {
+      const yr = Math.round(p[k]), sy = Math.round(p.saleyear);
+      el.textContent = yr === sy ? yr + ' (flat sale)' : yr < sy ? yr + ' (prepay)' : yr + ' (after sale)';
+    } else if (['loan2_prepay_yr','loan2_close_yr'].includes(k)) {
+      el.textContent = p[k] >= 2041 ? '—' : Math.round(p[k]);
+    }
+  });
+  if (document.getElementById('v-emi1')) document.getElementById('v-emi1').textContent = '₹' + p.emi1 + 'K avg';
+
+  // ── Run main model ─────────────────────────────────────────────────
+  const rows = runModel();
+
+  // ── Baseline: no manual prepayments (natural loan lifecycle) ───────
+  const baseRows = runModel({
+    loan1_close: p.saleyear,
+    loan2_prepay_yr: 2041, loan2_prepay_L: 0, loan2_close_yr: 2041
+  });
+
+  // ── Core retirement metrics ────────────────────────────────────────
+  const retireYr  = Math.round(p.retire);
+  const retireRow = rows.find(r => r.y === retireYr) || rows[rows.length-1];
+  const baseRow   = baseRows.find(r => r.y === retireYr) || baseRows[baseRows.length-1];
+  const prepayDelta_Cr = retireRow.corpus - baseRow.corpus;
+
+  const yrsToRetire   = retireYr - 2026;
+  const retireExp     = p.exp * Math.pow(1 + p.inf / 100, yrsToRetire);  // L/month
+  const annualRetireExp_L = retireExp * 12;
+  const netDraw       = Math.max(0, annualRetireExp_L - p.side * 12);     // L/year
+  const required      = (netDraw / 100) / (p.swr / 100);                  // Cr
+  const pct           = Math.min(200, (retireRow.corpus / required) * 100);
+  const pctRound      = Math.round(pct);
+  const fiInfo        = findFIYear(rows, p);
+  const gap           = retireRow.corpus - required;
+
+  // ── Loan info panels ───────────────────────────────────────────────
+  const saleYr       = Math.round(p.saleyear);
+  const l1CloseYr    = Math.round(p.loan1_close);
+  let li1 = '', li2 = '';
+
+  // Loan1 info
+  const l1RowAtClose = rows.find(r => r.loan1_bal_L === 0);
+  if (l1CloseYr < saleYr) {
+    const l1row = rows.find(r => r.y === l1CloseYr);
+    li1 = `<b>Prepaying in ${l1CloseYr}:</b> deducts ~₹${Math.round(rows.find(r=>r.y===l1CloseYr-1)?.loan1_bal_L||p.loan1_bal)}L from corpus. EMI ₹${p.emi1}K/mo freed from ${l1CloseYr+1}.`;
+  } else {
+    li1 = `Loan closes with flat sale in <b>${saleYr}</b>. EMI ₹${p.emi1}K/mo freed from ${saleYr+1}.`;
+  }
+
+  // Loan2 info
+  const l2CloseRow = rows.find(r => r.loan2_bal_L === 0);
+  if (p.loan2_close_yr < 2041) {
+    const costCr = rows.find(r => r.y === Math.round(p.loan2_close_yr) - 1)?.loan2_bal_L || p.loan2_bal;
+    li2 = `<b>Full closure in ${Math.round(p.loan2_close_yr)}:</b> deducts ~₹${Math.round(costCr)}L from corpus. EMI ₹${p.emi2}K/mo freed from ${Math.round(p.loan2_close_yr)+1}.`;
+  } else if (p.loan2_prepay_L > 0 && p.loan2_prepay_yr < 2041) {
+    li2 = `<b>₹${p.loan2_prepay_L}L prepaid in ${Math.round(p.loan2_prepay_yr)}.</b> Loan closes ${l2CloseRow ? 'in '+l2CloseRow.y : 'within tenure'}. Interest saved vs no-prepay: see verdict below.`;
+  } else if (l2CloseRow) {
+    li2 = `Loan closes naturally in <b>${l2CloseRow.y}</b> via regular EMI. EMI ₹${p.emi2}K/mo freed from ${l2CloseRow.y+1}.`;
+  } else {
+    li2 = `Loan runs beyond 2040. Consider prepayment to free up ₹${p.emi2}K/mo earlier.`;
+  }
+  document.getElementById('li-loan1').innerHTML = li1;
+  document.getElementById('li-loan2').innerHTML = li2;
+
+  // ── Metric cards ───────────────────────────────────────────────────
+  document.getElementById('m-corpus').textContent = fmt(retireRow.corpus);
+  document.getElementById('m-corpus-yr').textContent = 'at year ' + retireYr;
+  document.getElementById('m-corpus-d').innerHTML = gap >= 0
+    ? `<span class="up">+${fmt(gap)} surplus</span>`
+    : `<span class="down">${fmt(gap)} deficit</span>`;
+
+  document.getElementById('m-required').textContent = fmt(required);
+  document.getElementById('m-required-sub').textContent = p.swr + '% SWR · ₹' + p.side.toFixed(1) + 'L/mo side';
+  document.getElementById('m-gap').innerHTML = gap >= 0 ? `<span class="up">Funded ✓</span>` : `<span class="down">Underfunded ✗</span>`;
+
+  document.getElementById('m-pct').textContent = pctRound + '%';
+  document.getElementById('m-pct').style.color = pct >= 105 ? 'var(--accent)' : pct >= 90 ? 'var(--warn)' : 'var(--danger)';
+  document.getElementById('m-pct-sub').textContent = 'retirement funded';
+  const vLabel = pct >= 115 ? 'Comfortable' : pct >= 100 ? 'Viable' : pct >= 85 ? 'Tight' : 'At risk';
+  const vCol   = pct >= 115 ? 'var(--accent)' : pct >= 100 ? 'var(--warn)' : pct >= 85 ? 'var(--warn)' : 'var(--danger)';
+  document.getElementById('m-verdict-tag').innerHTML = `<span style="color:${vCol}">${vLabel}</span>`;
+
+  document.getElementById('m-exp').textContent = '₹' + retireExp.toFixed(2) + 'L/mo';
+  document.getElementById('m-net-draw').innerHTML = `<span class="neutral">Net draw: ₹${netDraw.toFixed(1)}L/yr</span>`;
+
+  document.getElementById('m-fi').textContent = fiInfo.year;
+  document.getElementById('m-fi-sub').textContent = 'corpus crosses required';
+  document.getElementById('m-fi-age').innerHTML = fiInfo.year !== '2040+'
+    ? `<span class="up">Age ~${36 + (fiInfo.year - 2026)}</span>`
+    : `<span class="down">Beyond 2040</span>`;
+
+  // ── Corpus chart ───────────────────────────────────────────────────
+  const labels     = rows.map(r => r.y);
+  const corpusData = rows.map(r => +r.corpus.toFixed(3));
+  const totalData  = rows.map(r => +r.totalAssets.toFixed(3));
+  const reqLine    = rows.map(() => +required.toFixed(3));
+
+  if (!corpusChart) {
+    corpusChart = new Chart(document.getElementById('corpusChart'), {
+      data: { labels, datasets: [
+        { type:'bar',     label:'Corpus',      data: corpusData, backgroundColor:'rgba(59,139,212,0.5)', borderRadius:4, order:3 },
+        { type:'line',    label:'Total assets',data: totalData,  borderColor:'#00d4a0', backgroundColor:'rgba(0,212,160,0.05)', pointRadius:3, pointBackgroundColor:'#00d4a0', tension:0.4, fill:false, order:1 },
+        { type:'line',    label:'Required',    data: reqLine,    borderColor:'#e24b4a', borderDash:[5,4], borderWidth:1.5, pointRadius:0, fill:false, order:2 },
+        { type:'scatter', label:'Flat sale',   data: rows.filter(r=>r.saleLump>0).map(r=>({x:r.y,y:r.corpus})), backgroundColor:'#f0a500', pointRadius:8, pointStyle:'triangle', order:0 }
+      ]},
+      options: { responsive:true, maintainAspectRatio:false,
+        plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label: ctx => ' ₹'+ctx.parsed.y.toFixed(2)+' Cr' } } },
+        scales:{
+          x:{ grid:{color:'rgba(255,255,255,0.05)'}, ticks:{color:'#7a7f94',font:{size:11}} },
+          y:{ grid:{color:'rgba(255,255,255,0.05)'}, ticks:{color:'#7a7f94',font:{size:11}, callback: v=>'₹'+v+'Cr'}, min:0 }
+        }
+      }
+    });
+  } else {
+    corpusChart.data.labels = labels;
+    corpusChart.data.datasets[0].data = corpusData;
+    corpusChart.data.datasets[1].data = totalData;
+    corpusChart.data.datasets[2].data = reqLine;
+    corpusChart.data.datasets[3].data = rows.filter(r=>r.saleLump>0).map(r=>({x:r.y,y:r.corpus}));
+    corpusChart.update('none');
+  }
+
+  // ── Loan balance chart ─────────────────────────────────────────────
+  const loan1Data = rows.map(r => +r.loan1_bal_L.toFixed(1));
+  const loan2Data = rows.map(r => +r.loan2_bal_L.toFixed(1));
+  const intData   = rows.map(r => +((r.int1_L + r.int2_L)).toFixed(1));
+
+  if (!loanChart) {
+    loanChart = new Chart(document.getElementById('loanChart'), {
+      type:'bar',
+      data:{ labels, datasets:[
+        { label:'Old flat',  data: loan1Data, backgroundColor:'rgba(224,75,74,0.65)',  borderRadius:3, order:1 },
+        { label:'Home loan', data: loan2Data, backgroundColor:'rgba(240,165,0,0.55)',  borderRadius:3, order:1 },
+        { type:'line', label:'Interest/yr', data: intData, borderColor:'rgba(155,127,232,0.9)', backgroundColor:'transparent', pointRadius:2, pointBackgroundColor:'#9b7fe8', tension:0.4, order:0 }
+      ]},
+      options:{ responsive:true, maintainAspectRatio:false,
+        plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label: ctx=>' ₹'+ctx.parsed.y.toFixed(1)+'L' } } },
+        scales:{
+          x:{ grid:{color:'rgba(255,255,255,0.04)'}, ticks:{color:'#7a7f94',font:{size:10}} },
+          y:{ grid:{color:'rgba(255,255,255,0.04)'}, ticks:{color:'#7a7f94',font:{size:10}, callback: v=>'₹'+v+'L'}, min:0 }
+        }
+      }
+    });
+  } else {
+    loanChart.data.labels = labels;
+    loanChart.data.datasets[0].data = loan1Data;
+    loanChart.data.datasets[1].data = loan2Data;
+    loanChart.data.datasets[2].data = intData;
+    loanChart.update('none');
+  }
+
+  // ── SIP / surplus chart ────────────────────────────────────────────
+  const sipData     = rows.map(r => +r.actualSIP_L.toFixed(1));
+  const surplusData = rows.map(r => +r.surplus_L.toFixed(1));
+
+  if (!sipChart) {
+    sipChart = new Chart(document.getElementById('sipChart'), {
+      type:'bar',
+      data:{ labels, datasets:[
+        { label:'Surplus', data: surplusData, backgroundColor:'rgba(0,212,160,0.15)', borderRadius:3, order:2 },
+        { label:'SIP',     data: sipData,     backgroundColor:'rgba(59,139,212,0.6)',  borderRadius:3, order:1 }
+      ]},
+      options:{ responsive:true, maintainAspectRatio:false,
+        plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label: ctx=>' ₹'+ctx.parsed.y.toFixed(0)+'L' } } },
+        scales:{
+          x:{ grid:{color:'rgba(255,255,255,0.04)'}, ticks:{color:'#7a7f94',font:{size:10}} },
+          y:{ grid:{color:'rgba(255,255,255,0.04)'}, ticks:{color:'#7a7f94',font:{size:10}, callback: v=>'₹'+v+'L'}, min:0 }
+        }
+      }
+    });
+  } else {
+    sipChart.data.labels = labels;
+    sipChart.data.datasets[0].data = surplusData;
+    sipChart.data.datasets[1].data = sipData;
+    sipChart.update('none');
+  }
+
+  // ── Gauge ──────────────────────────────────────────────────────────
+  const canvas = document.getElementById('gaugeChart');
+  const ctx2   = canvas.getContext('2d');
+  ctx2.clearRect(0, 0, canvas.width, canvas.height);
+  const cx = 90, cy = 95, rg = 72;
+  ctx2.beginPath(); ctx2.arc(cx, cy, rg, Math.PI, 2*Math.PI); ctx2.lineWidth = 14; ctx2.strokeStyle = '#1a1f2e'; ctx2.stroke();
+  const fillEnd = Math.PI + Math.min(pct/100,1)*Math.PI;
+  const grd = ctx2.createLinearGradient(cx-rg, cy, cx+rg, cy);
+  grd.addColorStop(0, pct < 85 ? '#e24b4a' : pct < 105 ? '#f0a500' : '#00d4a0');
+  grd.addColorStop(1, pct < 85 ? '#a32d2d' : pct < 105 ? '#ba7517' : '#0f6e56');
+  ctx2.beginPath(); ctx2.arc(cx, cy, rg, Math.PI, Math.min(fillEnd, 2*Math.PI)); ctx2.lineWidth = 14; ctx2.strokeStyle = grd; ctx2.stroke();
+  ctx2.fillStyle = pct >= 105 ? '#00d4a0' : pct >= 90 ? '#f0a500' : '#e24b4a';
+  ctx2.font = 'bold 22px Syne, sans-serif'; ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle';
+  ctx2.fillText(pctRound + '%', cx, cy - 12);
+  ctx2.fillStyle = '#7a7f94'; ctx2.font = '11px DM Mono, monospace';
+  ctx2.fillText('funded', cx, cy + 10);
+  ctx2.fillStyle = '#3a4050'; ctx2.font = '10px DM Mono, monospace';
+  ctx2.fillText('0%', cx - rg + 4, cy + 18); ctx2.fillText('100%', cx + rg - 8, cy + 18);
+
+  const badgeColors = { Comfortable:'#00d4a0', Viable:'#f0a500', Tight:'#f0a500', 'At risk':'#e24b4a' };
+  const badge = document.getElementById('badge-label');
+  badge.textContent = vLabel;
+  badge.style.background = badgeColors[vLabel] + '20';
+  badge.style.color      = badgeColors[vLabel];
+  badge.style.border     = '1px solid ' + badgeColors[vLabel] + '50';
+  document.getElementById('badge-sub').textContent = fmt(retireRow.corpus) + ' vs ' + fmt(required) + ' reqd';
+
+  // ── Cashflow table ─────────────────────────────────────────────────
+  const tbody = document.getElementById('cfBody');
+  tbody.innerHTML = '';
+  rows.forEach(r => {
+    const isRetire = r.y === retireYr;
+    const isSale   = r.saleLump > 0;
+    const isPrepay = r.prepay1_L > 0 || r.prepay2_L > 0;
+    const tr = document.createElement('tr');
+    if (isRetire) tr.classList.add('highlight');
+    const annualIntL = r.int1_L + r.int2_L;
+    tr.innerHTML = `
+      <td>${r.y}${isSale?' ★':''}${isRetire?' ←':''}${isPrepay?' ⬇':''}</td>
+      <td>${fmtLm(r.annualIncome_L)}/yr</td>
+      <td class="${r.annualEMI_L>0?'neg':''}">${r.annualEMI_L>0?fmtLm(r.annualEMI_L)+'/yr':'—'}</td>
+      <td>${fmtLm(r.annualExp_L)}/yr</td>
+      <td class="${r.actualSIP_L>0?'pos':''}">${fmtLm(r.actualSIP_L)}/yr</td>
+      <td class="${r.surplus_L>=0?'pos':'neg'}">${fmtLm(r.surplus_L)}/yr</td>
+      <td style="color:${r.loan1_bal_L>0?'var(--warn)':'var(--muted)'}">${r.loan1_bal_L>0?fmtLm(r.loan1_bal_L):'✓ closed'}</td>
+      <td style="color:${r.loan2_bal_L>0?'var(--warn)':'var(--muted)'}">${r.loan2_bal_L>0?fmtLm(r.loan2_bal_L):'✓ closed'}</td>
+      <td class="neg">${annualIntL>0?fmtLm(annualIntL)+'/yr':'—'}</td>
+      <td class="pos">${fmt(r.corpus)}</td>
+      <td style="color:var(--accent)">${fmt(r.totalAssets)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  // ── Verdicts ───────────────────────────────────────────────────────
+  const verdicts = document.getElementById('verdicts');
+  verdicts.innerHTML = '';
+
+  const saleRow    = rows.find(r => r.saleLump > 0);
+  const l2CloseRow = rows.find(r => r.loan2_bal_L === 0);
+  const totalInt_L = rows.reduce((s, r) => s + r.int1_L + r.int2_L, 0);
+  const baseInt_L  = baseRows.reduce((s, r) => s + r.int1_L + r.int2_L, 0);
+  const intSaved_L = baseInt_L - totalInt_L;
+
+  const lines = [
+    {
+      year: Math.round(p.saleyear),
+      text: `Flat sale: corpus → <b>${fmt(saleRow?.corpus||0)}</b> after ₹${p.sale.toFixed(2)} Cr lumpsum. Old flat EMI ₹${p.emi1}K/mo freed — adds <b>₹${Math.round(p.emi1*12)}L/yr</b> to investable surplus.`
+    },
+    {
+      year: l2CloseRow ? l2CloseRow.y : '20yr+',
+      text: l2CloseRow
+        ? `Home loan fully closed: ₹${p.emi2}K/mo EMI freed from ${l2CloseRow.y+1}. Total interest paid on home loan: <b>₹${rows.reduce((s,r)=>s+r.int2_L,0).toFixed(1)}L</b>.`
+        : `Home loan runs past 2040 on current settings. Use "Full closure year" slider to simulate payoff.`
+    },
+    {
+      year: retireYr,
+      text: `Retirement: corpus <b>${fmt(retireRow.corpus)}</b> vs required <b>${fmt(required)}</b> — ${gap>=0?'<b style="color:var(--accent)">funded ✓</b>':'<b style="color:var(--danger)">underfunded ✗</b>'}. Net annual withdrawal: ₹${netDraw.toFixed(1)}L/yr after ₹${p.side.toFixed(1)}L/mo side income.`
+    },
+    {
+      year: 'Prepay vs invest',
+      text: `Your prepayment strategy vs no-prepay: corpus delta at ${retireYr} = <b style="color:${prepayDelta_Cr>=0?'var(--accent)':'var(--danger)'}">₹${prepayDelta_Cr>=0?'+':''}${fmt(prepayDelta_Cr)}</b>. Interest saved: <b>₹${Math.max(0,intSaved_L).toFixed(1)}L</b>. ${prepayDelta_Cr < -0.05 ? `Investing at ${p.ret}% beats prepaying at ${p.loan2_rate}% — better to keep money in equity.` : prepayDelta_Cr > 0.05 ? `Prepaying improves corpus — freed EMI reinvested efficiently.` : `Roughly neutral. Both strategies lead to similar outcomes.`}`
+    },
+    {
+      year: fiInfo.year,
+      text: `Earliest safe FI date: corpus crosses required ₹${fmt(fiInfo.required)}. ${fiInfo.year!=='2040+' ? 'Age ~'+(36+(fiInfo.year-2026))+'. Work becomes fully optional from this year.' : 'Target beyond 2040 — adjust SIP or return.'}`
+    }
+  ];
+
+  lines.forEach(l => {
+    const d = document.createElement('div');
+    d.className = 'verdict-row';
+    d.innerHTML = `<div class="v-year">${l.year}</div><div class="v-text">${l.text}</div>`;
+    verdicts.appendChild(d);
+  });
+}
+
+update();
+</script>
+</body>
+</html>
